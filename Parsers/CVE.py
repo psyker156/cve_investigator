@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 
 from Parsers.CVSSMetricParsers.helper import version_agnostic_cvss_parser
+from Parsers.SSVCMetricParsers.helper import version_agnostic_ssvc_parser
 
 MANDATORY_CVE_FIELDS = ["id",
                         "published",
@@ -52,6 +53,7 @@ class CVE:
         """
         self.infos = None
         self.cvss = []
+        self.ssvc = []
         self.cwe = []
         self.status = 'Unknown'
         self.published_date = None
@@ -78,9 +80,13 @@ class CVE:
         # Now populate the specialized cvss information
         if 'metrics' in cve_json.keys():
             for version in cve_json['metrics'].keys():
-                for cvss in cve_json['metrics'][version]:
-                    self.cvss.append(version_agnostic_cvss_parser(version, cvss))
-                    pass
+                if "cvss" in version:
+                    for cvss in cve_json['metrics'][version]:
+                        self.cvss.append(version_agnostic_cvss_parser(version, cvss))
+                        pass
+                elif "ssvc" in version:
+                    for ssvc in cve_json['metrics'][version]:
+                        self.ssvc.append(version_agnostic_ssvc_parser(version, ssvc))
 
         if 'vulnStatus' in cve_json.keys():
             self.status = cve_json['vulnStatus']
