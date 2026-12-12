@@ -22,6 +22,31 @@ from NetworkServices.CallUrlBasedRestAPI import call_url_based_rest_api
 
 KEV_JSON_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'
 
+def _validate_kev_response(data):
+    if not isinstance(data, dict):
+        raise ValueError('KEV response must be a dictionary')
+    if 'dateReleased' not in data:
+        raise ValueError('KEV response missing required field: dateReleased')
+    if 'vulnerabilities' not in data:
+        raise ValueError('KEV response missing required field: vulnerabilities')
+    if not isinstance(data['vulnerabilities'], list):
+        raise ValueError('KEV vulnerabilities must be a list')
+    
+    required_kev_fields = {'cveID', 'dateAdded', 'dueDate', 'knownRansomwareCampaignUse', 
+                           'notes', 'vendorProject', 'vulnerabilityName', 'product', 
+                           'requiredAction', 'shortDescription'}
+    
+    for vuln in data['vulnerabilities']:
+        if not isinstance(vuln, dict):
+            raise ValueError('Each vulnerability must be a dictionary')
+        missing_fields = required_kev_fields - set(vuln.keys())
+        if missing_fields:
+            raise ValueError(f'Vulnerability missing required fields: {missing_fields}')
+    
+    return True
+
 def call_cisa_kev():
     response = call_url_based_rest_api(KEV_JSON_URL)
-    return json.loads(response)
+    data = json.loads(response)
+    _validate_kev_response(data)
+    return data

@@ -25,9 +25,9 @@ def call_url_based_rest_api(url, headers=None, safe=False):
     print(f'Calling url: {url}')
     response = None
     if headers is not None:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, verify=True, timeout=30)
     else:
-        response = requests.get(url)
+        response = requests.get(url, verify=True, timeout=30)
 
     if response.status_code != 200:
         raise ConnectionError(f'ERROR - http error code {response.status_code} while calling { url }')

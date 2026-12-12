@@ -73,6 +73,22 @@ class CisaKev(BasePlugin.BasePlugin):
         self.set_help(self.INFO_HELP_STRING)
         self.register_error_code(self.INVALID_ARGUMENT_ERROR, self.INVALID_ARGUMENT_MESSAGE)
 
+    def _validate_cve_object(self, cve_obj):
+        if cve_obj is None:
+            raise ValueError('CVE object cannot be None')
+        if not hasattr(cve_obj, 'cve_number') or not hasattr(cve_obj, 'published_date'):
+            raise ValueError('CVE object missing required attributes')
+        return True
+
+    def _validate_kev_object(self, kev_obj):
+        if kev_obj is None:
+            raise ValueError('KEV object cannot be None')
+        required_attrs = {'cve_number', 'date_added', 'due_date', 'notes', 'vendor_project'}
+        missing = required_attrs - set(dir(kev_obj))
+        if missing:
+            raise ValueError(f'KEV object missing required attributes: {missing}')
+        return True
+
     def validate_date(self, date_str):
         try:
             datetime.datetime.strptime(date_str, '%Y-%m-%d')
@@ -236,6 +252,7 @@ class CisaKev(BasePlugin.BasePlugin):
         return_value = self.INVALID_ARGUMENT_ERROR
         print('Checking CISA KEV for update')
         json_kev = call_cisa_kev()
+        
         if json_kev['dateReleased'] != self.LOCAL_KEV_CACHE['date_released']:
             print('CISA Kev file has an available update... Loading updates...')
 
@@ -243,8 +260,13 @@ class CisaKev(BasePlugin.BasePlugin):
                 self.LOCAL_KEV_CACHE['kev'] = {}
 
             for v in json_kev['vulnerabilities']:
-                valid_kev = KEV(v)
-                self.LOCAL_KEV_CACHE['kev'][valid_kev.cve_number] = valid_kev
+                try:
+                    valid_kev = KEV(v)
+                    self._validate_kev_object(valid_kev)
+                    self.LOCAL_KEV_CACHE['kev'][valid_kev.cve_number] = valid_kev
+                except (ValueError, KeyError) as e:
+                    print(f'Warning: Skipping invalid KEV entry - {e}')
+                    continue
             return_value = self.RUN_SUCCESS
             print('CISA local KEV cache has been updated')
         else:
@@ -260,8 +282,14 @@ class CisaKev(BasePlugin.BasePlugin):
 
             if len(r['vulnerabilities']) == 0:
                 raise Exception(f'No vulnerabilities found for {cve} in NVD records')
-            self.LOCAL_CACHE[cve] = CVE(r['vulnerabilities'][0])
-            print(f'{cve} was added to local cache from NVD')
+            
+            try:
+                cve_obj = CVE(r['vulnerabilities'][0])
+                self._validate_cve_object(cve_obj)
+                self.LOCAL_CACHE[cve] = cve_obj
+                print(f'{cve} was added to local cache from NVD')
+            except (ValueError, KeyError) as e:
+                raise Exception(f'Invalid CVE data for {cve}: {e}')
         else:
             print(f'Loading {cve} from local cache')
 

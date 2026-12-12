@@ -15,6 +15,7 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import datetime
+from urllib.parse import urlencode
 
 from NetworkServices.NISTApiCall import call_nist_api
 
@@ -36,29 +37,35 @@ def call_cve_api(cve=None,
                  index=0,
                  nistapikey=True,
                  safe=False):
-    request_string = CVE_API_URL + '?' + 'startIndex=' + str(index) + '&'
+    params = {'startIndex': str(index)}
+    
     if start is not None and not yesterday:
-        request_string += 'pubStartDate=' + start + 'T00:00:00.000' + '&'
+        params['pubStartDate'] = start + 'T00:00:00.000'
     if end is not None and not yesterday:
-        request_string += 'pubEndDate=' + end + 'T23:59:59.999' + '&'
+        params['pubEndDate'] = end + 'T23:59:59.999'
     if yesterday:
         today = datetime.datetime.now(datetime.UTC).date()
-        yesterday = (today - datetime.timedelta(days=1)).isoformat()
-        request_string += 'pubStartDate=' + yesterday + 'T00:00:00.000' + '&'
-        request_string += 'pubEndDate=' + yesterday + 'T23:59:59.999' + '&'
+        yesterday_date = (today - datetime.timedelta(days=1)).isoformat()
+        params['pubStartDate'] = yesterday_date + 'T00:00:00.000'
+        params['pubEndDate'] = yesterday_date + 'T23:59:59.999'
     if lastx is not None:
         x = lastx
         right_now = datetime.datetime.now(datetime.UTC)
         x_hours_ago = right_now - datetime.timedelta(hours=x)
-        request_string += 'pubStartDate=' + x_hours_ago.isoformat(timespec='seconds').split('+')[0] + '&'
-        request_string += 'pubEndDate=' + right_now.isoformat(timespec='seconds').split('+')[0] + '&'
-    request_string += '' if keyword is None else 'keywordSearch=' + keyword + '&'
-    request_string += '' if cve is None else 'cveId=' + cve + '&'
+        params['pubStartDate'] = x_hours_ago.isoformat(timespec='seconds').split('+')[0]
+        params['pubEndDate'] = right_now.isoformat(timespec='seconds').split('+')[0]
+    if keyword is not None:
+        params['keywordSearch'] = keyword
+    if cve is not None:
+        params['cveId'] = cve
 
+    request_string = CVE_API_URL + '?' + urlencode(params)
     return call_nist_api(nistapikey, request_string, safe=safe)
 
 def call_cve_history_api(cve, use_api_key=False, index=0):
-    request_string = CVE_API_URL + '?' + 'cveId=' + cve
+    params = {}
+    params['cveId'] = cve
+    request_string = CVE_API_URL + '?' + urlencode(params)
     return call_nist_api(use_api_key, request_string)
 
 def call_source_api(use_api_key=False):
