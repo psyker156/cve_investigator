@@ -14,30 +14,49 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from collections import deque
 from Tools.Plugins.PluginManager import PluginManager
 from Tools.Plugins.BasePlugin import BasePlugin
+try:
+    import readline
+except ImportError:
+    readline = None
 
 class Console:
 
     builtins_command = {'exit': 'Running this will terminate cve_investigator',
                         'help': 'Running this will display all available commands',
                         'set_context': 'Run #context prefix suffix to add these to your commands',
-                        'unset_context': 'Removes a previously set context'}
+                        'unset_context': 'Removes a previously set context',
+                        'recal': 'Display the last 15 commands from history'}
 
     def __init__(self, plugin_manager: PluginManager):
         self.pm = plugin_manager
         self.context_prefix = ''
         self.context_suffix = ''
         self.context = self.context_prefix + ' ' + self.context_suffix
-
+        self.command_history = deque(maxlen=15)
 
     def run_console(self):
         print('Console is running...')
+        
+        # Setup readline history if available
+        if readline:
+            readline.set_history_length(15)
+        
         while True:
             # Get the command
             command = self.acquire_command()
             if len(command) == 0:
                 continue
+            
+            # Add to history
+            self.command_history.append(command)
+            
+            # Also add to readline history if available
+            if readline:
+                readline.add_history(command)
+            
             parsed_command = [command]
             if command != 'unset_context':      # unset_context needs a special treatment... TODO review this
                 parsed_command = self.parse_command(command)
@@ -63,10 +82,18 @@ class Console:
 
 
     def acquire_command(self):
+        """
+        Acquire command from user with arrow key navigation through history.
+        Uses readline if available for cross-platform support.
+        """
         try:
-            return input(f'{self.context}# ')
-        except:
+            command = input(f'{self.context}# ')
+            return command
+        except EOFError:
             quit()
+        except KeyboardInterrupt:
+            print()
+            return ""
 
     def parse_command(self, command):
         parsed = command.split()
@@ -131,6 +158,17 @@ class Console:
         self.context_prefix = ''
         self.context_suffix = ''
         self.context = self.context_prefix + ' ' + self.context_suffix
+
+
+    def recal(self, params):
+        """Display the command history"""
+        if len(self.command_history) == 0:
+            print('No command history available.')
+            return
+        
+        print('Command History (most recent first):')
+        for idx, cmd in enumerate(reversed(self.command_history), 1):
+            print(f'\t{idx}: {cmd}')
 
 
 if __name__ == '__main__':
